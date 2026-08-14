@@ -7,16 +7,16 @@ chmod 400 "${KEYFILE}"
 chown mongodb:mongodb "${KEYFILE}" 2>/dev/null || true
 
 mongo_eval() {
-  if mongosh --quite -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
+  if mongosh --quiet -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
       --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; then
-    mongosh --quite -u admin -p AdminDb_Pass1 --authenticationDatabase admin --eval "$1"
+    mongosh --quiet -u admin -p AdminDb_Pass1 --authenticationDatabase admin --eval "$1"
   else
-    mongosh --quite --eval "$1"
+    mongosh --quiet --eval "$1"
   fi
 }
 
 echo "===> Starting mongod (replica set rs0 + auth)"
-mongod --replSet rs0 --bind_ip_all --port 27017 --keyfile "${KEYFILE}" --auth &
+mongod --replSet rs0 --bind_ip_all --port 27017 --keyFile "${KEYFILE}" --auth &
 MONGO_PID=$!
 
 cleanup() {
@@ -26,8 +26,8 @@ trap cleanup EXIT
 
 echo "===> Waiting for mongod to accept connections"
 for i in $(seq 1 90); do
-  if mongosh --quite --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1 \
-      || mongosh --quite -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
+  if mongosh --quiet --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1 \
+      || mongosh --quiet -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
                --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; then
       break
   fi
@@ -54,18 +54,23 @@ mongo_eval '
 
 echo "===> Waiting for PRIMARY"
 for i in $(seq 1 90); do
-  if mongosh --quite --eval 'quit(rs.isMaster().ismaster ? 0 : 1' >/dev/null 2>&1 \
-      || mongosh --quite -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
-               --eval 'quit(rs.isMaster().ismaster ? 0 : 1' >/dev/null 2>&1; then
+  if mongosh --quiet --eval 'quit(rs.isMaster().ismaster ? 0 : 1)' >/dev/null 2>&1 \
+      || mongosh --quiet -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
+               --eval 'quit(rs.isMaster().ismaster ? 0 : 1)' >/dev/null 2>&1; then
       break
   fi
   sleep 2
 done
 
+if [[ "$i" -eq 90 ]]; then
+    echo "MongoDB did not become PRIMARY" >&2
+    exit 1
+fi
+
 echo "===> Ensuring admin user exists"
-if ! mongosh --quite -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
+if ! mongosh --quiet -u admin -p AdminDb_Pass1 --authenticationDatabase admin \
     --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; then
-  mongosh --quite --eval '
+  mongosh --quiet --eval '
     db.getSiblingDB("admin").createUser({
       user: "admin",
       pwd: "AdminDb_Pass1",
@@ -78,7 +83,7 @@ else
 fi
 
 echo "===> Seeding database"
-mongosh --quite -u admin -p AdminDb_Pass1 --authenticationDatabase admin /scripts/seed.js
+mongosh --quiet -u admin -p AdminDb_Pass1 --authenticationDatabase admin /scripts/seed.js
 
 echo "===> MongoDB ready"
 trap - EXIT

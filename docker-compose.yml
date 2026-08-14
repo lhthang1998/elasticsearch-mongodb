@@ -9,11 +9,12 @@ services:
     volumes:
       - ./mongodb/mongo-entrypoint.sh:/scripts/mongo-entrypoint.sh:ro
       - ./mongodb/keyfile:/scripts/keyfile:ro
+      - ./mongodb/seed.js:/scripts/seed.js:ro
       - ./mongodb_data:/data/db
     healthcheck:
       test: [
               "CMD-SHELL",
-              "mongosh -u admin -p AdminDb_Pass1 --authenticationDatabvase admin --quiet 
+              "mongosh -u admin -p AdminDb_Pass1 --authenticationDatabase admin --quiet 
               --eval \"db.adminCommand({ ping: 1 })\" >/dev/null"
       ]
       interval: 5s
@@ -56,7 +57,7 @@ services:
     depends_on:
       kafka:
         condition: service_started
-      postgres:
+      mongodb:
         condition: service_healthy
       elasticsearch:
         condition: service_healthy
